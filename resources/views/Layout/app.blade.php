@@ -186,9 +186,10 @@
                 <a href="{{ route('leaves.index') }}" class="submenu-item {{ request()->routeIs('leaves.*') ? 'active' : '' }}">
                     <i class="fas fa-umbrella-beach"></i><span>Leave Management</span>
                 </a>
-                <a href="#" class="submenu-item">
-                    <i class="fas fa-calendar-day"></i><span>Holidays</span>
-                </a>
+                <a href="{{ route('holidays.index') }}" class="submenu-item {{ request()->routeIs('holidays.*') ? 'active' : '' }}">
+    <i class="fas fa-calendar-day"></i><span>Holidays</span>
+</a>
+
             </div>
         </div>
     </div>

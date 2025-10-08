@@ -45,4 +45,12 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    /**
+     * Relationship with Employee
+     */
+    public function employee()
+    {
+        return $this->hasOne(Employee::class);
+    }
 }

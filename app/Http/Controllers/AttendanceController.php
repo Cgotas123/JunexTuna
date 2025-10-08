@@ -7,100 +7,166 @@ use App\Models\AttendanceCorrection;
 use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Carbon\Carbon;
 
 class AttendanceController extends Controller
 {
+    // Clock In
     public function clockIn(Request $request)
     {
-        $request->validate([
-            'employee_id' => 'required|exists:employees,id'
-        ]);
-
-        $attendance = Attendance::create([
-            'employee_id' => $request->employee_id,
-            'date' => now()->toDateString(),
-            'clock_in' => now(),
-            'status' => 'present'
-        ]);
-
-        return redirect()->back()->with('success', 'Clock in recorded successfully.');
-    }
-
-    public function clockOut(Request $request)
-    {
-        $request->validate([
-            'employee_id' => 'required|exists:employees,id'
-        ]);
-
-        $attendance = Attendance::where('employee_id', $request->employee_id)
-            ->where('date', now()->toDateString())
-            ->first();
-
-        if ($attendance) {
-            $attendance->update([
-                'clock_out' => now(),
-                'hours_worked' => $this->calculateHours($attendance->clock_in, now())
-            ]);
-
-            return redirect()->back()->with('success', 'Clock out recorded successfully.');
+        $user = Auth::user();
+        
+        // Check if user has an employee record
+        if (!$user->employee) {
+            return redirect()->route('timekeeping.index')->with('error', 'Employee record not found. Please contact administrator.');
         }
 
-        return redirect()->back()->with('error', 'No clock in found for today.');
+        $employee = $user->employee;
+
+        // Check if already clocked in today
+        $existingAttendance = Attendance::where('employee_id', $employee->id)
+            ->whereDate('date', today())
+            ->first();
+
+        if ($existingAttendance) {
+            return redirect()->route('timekeeping.index')->with('error', 'You have already clocked in today.');
+        }
+
+        // Create attendance record
+        Attendance::create([
+            'employee_id' => $employee->id,
+            'date' => today(),
+            'clock_in' => now(),
+            'status' => 'present',
+        ]);
+
+        return redirect()->route('timekeeping.index')->with('success', 'Clocked in successfully at ' . now()->format('h:i A'));
     }
 
-    public function requestCorrection(Request $request)
+    // Clock Out
+    public function clockOut(Request $request)
     {
-        $request->validate([
-            'attendance_id' => 'required|exists:attendances,id',
-            'reason' => 'required|string',
-            'correct_date' => 'required|date',
-            'correct_clock_in' => 'nullable',
-            'correct_clock_out' => 'nullable'
+        $user = Auth::user();
+        
+        // Check if user has an employee record
+        if (!$user->employee) {
+            return redirect()->route('timekeeping.index')->with('error', 'Employee record not found. Please contact administrator.');
+        }
+
+        $employee = $user->employee;
+
+        // Find today's attendance
+        $attendance = Attendance::where('employee_id', $employee->id)
+            ->whereDate('date', today())
+            ->first();
+
+        if (!$attendance) {
+            return redirect()->route('timekeeping.index')->with('error', 'Please clock in first.');
+        }
+
+        if ($attendance->clock_out) {
+            return redirect()->route('timekeeping.index')->with('error', 'You have already clocked out today.');
+        }
+
+        // Update clock out time and calculate hours
+        $attendance->update([
+            'clock_out' => now(),
+            'total_hours' => $attendance->calculateTotalHours(),
+            'late_minutes' => $attendance->calculateLateMinutes(),
         ]);
 
-        AttendanceCorrection::create([
-            'attendance_id' => $request->attendance_id,
-            'employee_id' => Auth::id(),
-            'reason' => $request->reason,
-            'correct_date' => $request->correct_date,
-            'correct_clock_in' => $request->correct_clock_in,
-            'correct_clock_out' => $request->correct_clock_out,
-            'status' => 'pending'
-        ]);
-
-        return redirect()->back()->with('success', 'Correction request submitted successfully.');
+        return redirect()->route('timekeeping.index')->with('success', 'Clocked out successfully at ' . now()->format('h:i A'));
     }
 
+    // Show correction requests
     public function correctionRequests()
     {
-        $corrections = AttendanceCorrection::with(['attendance', 'employee'])
-            ->where('status', 'pending')
-            ->get();
+        $user = Auth::user();
+        
+        if ($user->employee) {
+            // Regular users see only their corrections
+            $corrections = AttendanceCorrection::with(['employee', 'attendance'])
+                ->where('employee_id', $user->employee->id)
+                ->latest()
+                ->get();
+        } else {
+            // Admin or users without employee records see empty list
+            $corrections = collect();
+        }
 
         return view('attendance.corrections', compact('corrections'));
     }
 
+    // Request correction
+    public function requestCorrection(Request $request)
+    {
+        $request->validate([
+            'correction_date' => 'required|date',
+            'requested_clock_in' => 'required|date_format:H:i',
+            'requested_clock_out' => 'required|date_format:H:i',
+            'reason' => 'required|string|max:500',
+        ]);
+
+        $user = Auth::user();
+        
+        // Check if user has an employee record
+        if (!$user->employee) {
+            return redirect()->route('attendance.corrections')->with('error', 'Employee record not found. Please contact administrator.');
+        }
+
+        $employee = $user->employee;
+
+        // Find or create attendance record
+        $attendance = Attendance::firstOrCreate(
+            [
+                'employee_id' => $employee->id,
+                'date' => $request->correction_date,
+            ],
+            [
+                'status' => 'present',
+            ]
+        );
+
+        // Create correction request
+        AttendanceCorrection::create([
+            'attendance_id' => $attendance->id,
+            'employee_id' => $employee->id,
+            'correction_date' => $request->correction_date,
+            'requested_clock_in' => $request->requested_clock_in,
+            'requested_clock_out' => $request->requested_clock_out,
+            'reason' => $request->reason,
+            'status' => 'pending',
+        ]);
+
+        return redirect()->route('attendance.corrections')->with('success', 'Correction request submitted successfully.');
+    }
+
+    // Approve correction
     public function approveCorrection($id)
     {
         $correction = AttendanceCorrection::findOrFail($id);
         
+        // Update attendance record
+        $attendance = $correction->attendance;
+        $attendance->update([
+            'clock_in' => $correction->requested_clock_in,
+            'clock_out' => $correction->requested_clock_out,
+            'total_hours' => $attendance->calculateTotalHours(),
+            'late_minutes' => $attendance->calculateLateMinutes(),
+        ]);
+
+        // Update correction status
         $correction->update([
             'status' => 'approved',
             'reviewed_by' => Auth::id(),
-            'reviewed_at' => now()
+            'reviewed_at' => now(),
+            'admin_notes' => 'Correction approved by admin.',
         ]);
 
-        // Update the original attendance record
-        $correction->attendance->update([
-            'date' => $correction->correct_date,
-            'clock_in' => $correction->correct_clock_in,
-            'clock_out' => $correction->correct_clock_out,
-            'needs_correction' => false
-        ]);
-
-        return redirect()->back()->with('success', 'Correction approved successfully.');
+        return redirect()->route('attendance.corrections')->with('success', 'Correction request approved.');
     }
 
+    // Reject correction
     public function rejectCorrection($id)
     {
         $correction = AttendanceCorrection::findOrFail($id);
@@ -108,15 +174,53 @@ class AttendanceController extends Controller
         $correction->update([
             'status' => 'rejected',
             'reviewed_by' => Auth::id(),
-            'reviewed_at' => now()
+            'reviewed_at' => now(),
+            'admin_notes' => 'Correction rejected by admin.',
         ]);
 
-        return redirect()->back()->with('success', 'Correction rejected successfully.');
+        return redirect()->route('attendance.corrections')->with('success', 'Correction request rejected.');
     }
 
-    private function calculateHours($clockIn, $clockOut)
+    // Get today's attendance for dashboard
+    public function getTodayAttendance()
     {
-        $diff = $clockOut->diffInMinutes($clockIn);
-        return round($diff / 60, 2);
+        return Attendance::with('employee')
+            ->whereDate('date', today())
+            ->get();
+    }
+
+    // Get attendance statistics
+    public function getAttendanceStats()
+    {
+        $today = today();
+        
+        $clockedInToday = Attendance::whereDate('date', $today)
+            ->whereNotNull('clock_in')
+            ->count();
+
+        $pendingRequests = AttendanceCorrection::pending()->count();
+
+        $weekStart = $today->copy()->startOfWeek();
+        $weekEnd = $today->copy()->endOfWeek();
+        $thisWeek = Attendance::whereBetween('date', [$weekStart, $weekEnd])
+            ->count();
+
+        $absences = Attendance::whereDate('date', $today)
+            ->where('status', 'absent')
+            ->count();
+
+        return [
+            'clocked_in_today' => $clockedInToday,
+            'pending_requests' => $pendingRequests,
+            'this_week' => $thisWeek,
+            'absences' => $absences,
+        ];
+    }
+
+    // Check if user is admin (for admin features)
+    private function isAdmin()
+    {
+        $user = Auth::user();
+        return $user && ($user->isAdmin || $user->role == 'admin');
     }
 }

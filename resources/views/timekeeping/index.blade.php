@@ -1,4 +1,4 @@
-@extends('layout.app')
+@extends('Layout.app')
 
 @section('content')
 <div class="container-fluid">
@@ -12,22 +12,22 @@
         <div class="stat-card">
             <i class="fas fa-user-check"></i>
             <h3>CLOCKED IN TODAY</h3>
-            <div class="number">0</div>
+            <div class="number">{{ $stats['clocked_in_today'] }}</div>
         </div>
         <div class="stat-card">
             <i class="fas fa-user-clock"></i>
             <h3>PENDING REQUESTS</h3>
-            <div class="number">0</div>
+            <div class="number">{{ $stats['pending_requests'] }}</div>
         </div>
         <div class="stat-card">
             <i class="fas fa-calendar-day"></i>
             <h3>THIS WEEK</h3>
-            <div class="number">0</div>
+            <div class="number">{{ $stats['this_week'] }}</div>
         </div>
         <div class="stat-card">
             <i class="fas fa-exclamation-triangle"></i>
             <h3>ABSENCES</h3>
-            <div class="number">0</div>
+            <div class="number">{{ $stats['absences'] }}</div>
         </div>
     </div>
 
@@ -54,7 +54,7 @@
 
     <!-- Today's Attendance -->
     <div class="card">
-        <h3 style="color: #2d3748; margin-bottom: 20px;">Today's Attendance</h3>
+        <h3 style="color: #2d3748; margin-bottom: 20px;">Today's Attendance - {{ \Carbon\Carbon::today()->format('F d, Y') }}</h3>
         
         <div class="table-responsive">
             <table>
@@ -69,6 +69,43 @@
                     </tr>
                 </thead>
                 <tbody>
+                    @forelse($attendances as $attendance)
+                    <tr>
+                        <td>{{ $attendance->employee->first_name }} {{ $attendance->employee->last_name }}</td>
+                        <td>{{ $attendance->employee->department ?? 'N/A' }}</td>
+                        <td>
+                            @if($attendance->clock_in)
+                                {{ \Carbon\Carbon::parse($attendance->clock_in)->format('h:i A') }}
+                                @if($attendance->late_minutes > 0)
+                                    <span style="color: #e53e3e; font-size: 12px;">(Late {{ $attendance->late_minutes }}m)</span>
+                                @endif
+                            @else
+                                <span style="color: #a0aec0;">Not clocked in</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if($attendance->clock_out)
+                                {{ \Carbon\Carbon::parse($attendance->clock_out)->format('h:i A') }}
+                            @else
+                                <span style="color: #a0aec0;">Not clocked out</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if($attendance->total_hours > 0)
+                                {{ number_format($attendance->total_hours, 2) }} hrs
+                            @else
+                                <span style="color: #a0aec0;">-</span>
+                            @endif
+                        </td>
+                        <td>
+                            <span style="padding: 4px 8px; border-radius: 4px; 
+                                background: {{ $attendance->status == 'present' ? '#48bb78' : ($attendance->status == 'absent' ? '#f56565' : ($attendance->status == 'late' ? '#ed8936' : '#a0aec0')) }};
+                                color: white; font-size: 12px;">
+                                {{ ucfirst($attendance->status) }}
+                            </span>
+                        </td>
+                    </tr>
+                    @empty
                     <tr>
                         <td colspan="6" style="text-align: center; padding: 40px; color: #718096;">
                             <i class="fas fa-clock fa-3x" style="margin-bottom: 20px; opacity: 0.5;"></i>
@@ -76,6 +113,7 @@
                             No attendance records for today.
                         </td>
                     </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>

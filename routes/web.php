@@ -6,6 +6,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\TimekeepingController;
+use App\Http\Controllers\HolidayController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -40,6 +41,22 @@ Route::middleware('auth')->group(function () {
 
     // Timekeeping Routes
     Route::get('/timekeeping', [TimekeepingController::class, 'index'])->name('timekeeping.index');
+    
+    // Timekeeping CRUD Routes
+Route::get('/timekeeping/records', [TimekeepingController::class, 'records'])->name('timekeeping.records');
+Route::get('/timekeeping/create', [TimekeepingController::class, 'create'])->name('timekeeping.create');
+Route::post('/timekeeping', [TimekeepingController::class, 'store'])->name('timekeeping.store');
+Route::get('/timekeeping/{attendance}/edit', [TimekeepingController::class, 'edit'])->name('timekeeping.edit');
+Route::put('/timekeeping/{attendance}', [TimekeepingController::class, 'update'])->name('timekeeping.update');
+Route::delete('/timekeeping/{attendance}', [TimekeepingController::class, 'destroy'])->name('timekeeping.destroy');
+
+// Present/Absence Routes
+Route::post('/timekeeping/mark-present', [TimekeepingController::class, 'markPresent'])->name('timekeeping.mark-present');
+Route::post('/timekeeping/mark-absent', [TimekeepingController::class, 'markAbsent'])->name('timekeeping.mark-absent');
+Route::post('/timekeeping/quick-mark', [TimekeepingController::class, 'quickMark'])->name('timekeeping.quick-mark');
+Route::post('/timekeeping/bulk-action', [TimekeepingController::class, 'bulkAction'])->name('timekeeping.bulk-action');
+    
+    // Attendance Routes (Clock In/Out)
     Route::post('/attendance/clock-in', [AttendanceController::class, 'clockIn'])->name('attendance.clockIn');
     Route::post('/attendance/clock-out', [AttendanceController::class, 'clockOut'])->name('attendance.clockOut');
     Route::get('/attendance/corrections', [AttendanceController::class, 'correctionRequests'])->name('attendance.corrections');
@@ -59,9 +76,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/payroll/adjustments', [PayrollController::class, 'storeAdjustment'])->name('payroll.adjustments');
     Route::put('/payroll/{payroll}/authorize', [PayrollController::class, 'authorizePayroll'])->name('payroll.authorize');
     Route::post('/payroll/{payroll}/disburse', [PayrollController::class, 'disburse'])->name('payroll.disburse');
-    
-    // Additional Routes
     Route::get('/payroll/{payroll}', [PayrollController::class, 'show'])->name('payroll.show');
+
+    // Holiday Routes
+    Route::resource('holidays', HolidayController::class);
 });
 
 /*

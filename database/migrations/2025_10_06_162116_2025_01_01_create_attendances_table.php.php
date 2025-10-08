@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    public function up(): void
+    public function up()
     {
         Schema::create('attendances', function (Blueprint $table) {
             $table->id();
@@ -14,15 +14,19 @@ return new class extends Migration
             $table->date('date');
             $table->time('clock_in')->nullable();
             $table->time('clock_out')->nullable();
-            $table->decimal('hours_worked', 5, 2)->default(0);
+            $table->integer('late_minutes')->default(0);
+            $table->decimal('overtime_hours', 8, 2)->default(0);
+            $table->decimal('total_hours', 8, 2)->default(0);
             $table->enum('status', ['present', 'absent', 'late', 'half_day'])->default('present');
             $table->text('notes')->nullable();
-            $table->boolean('needs_correction')->default(false);
             $table->timestamps();
+
+            // Unique constraint to prevent duplicate entries for same employee on same date
+            $table->unique(['employee_id', 'date']);
         });
     }
 
-    public function down(): void
+    public function down()
     {
         Schema::dropIfExists('attendances');
     }

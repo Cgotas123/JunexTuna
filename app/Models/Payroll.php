@@ -1,6 +1,4 @@
 <?php
-// app/Models/Payroll.php
-
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -36,13 +34,11 @@ class Payroll extends Model
         'net_salary' => 'decimal:2',
     ];
 
-    // Relationship with Employee
     public function employee()
     {
         return $this->belongsTo(Employee::class);
     }
 
-    // Calculate net salary
     public function calculateNetSalary()
     {
         $this->net_salary = ($this->basic_salary + $this->overtime_pay + $this->bonuses + $this->allowances) 
@@ -50,7 +46,6 @@ class Payroll extends Model
         return $this->net_salary;
     }
 
-    // Scope for current payrolls
     public function scopeCurrentPeriod($query, $period)
     {
         return $query->where('payroll_period', $period);

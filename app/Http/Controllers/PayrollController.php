@@ -1,6 +1,4 @@
 <?php
-// app/Http/Controllers/PayrollController.php
-
 namespace App\Http\Controllers;
 
 use App\Models\Payroll;
@@ -37,7 +35,7 @@ class PayrollController extends Controller
         foreach ($employees as $employee) {
             // Calculate overtime hours
             $overtimeHours = $this->calculateOvertime($employee, $request->payroll_period);
-            $overtimePay = $overtimeHours * ($employee->base_salary / 160) * 1.5; // Assuming 1.5x overtime rate
+            $overtimePay = $overtimeHours * ($employee->base_salary / 160) * 1.5;
 
             // Calculate basic salary based on pay frequency
             $basicSalary = $this->calculateBasicSalary($employee);
@@ -49,9 +47,9 @@ class PayrollController extends Controller
                 'pay_date' => $request->pay_date,
                 'basic_salary' => $basicSalary,
                 'overtime_pay' => $overtimePay,
-                'bonuses' => 0, // Can be customized
-                'allowances' => 0, // Can be customized
-                'deductions' => 0, // Can be customized
+                'bonuses' => 0,
+                'allowances' => 0,
+                'deductions' => 0,
                 'tax_amount' => $this->calculateTax($basicSalary),
                 'net_salary' => $basicSalary + $overtimePay - $this->calculateTax($basicSalary),
                 'status' => 'processed',
@@ -63,14 +61,11 @@ class PayrollController extends Controller
 
     private function calculateOvertime(Employee $employee, $period)
     {
-        // Calculate overtime hours based on attendance records
-        // This is a simplified version - implement based on your attendance system
         return 0;
     }
 
     private function calculateBasicSalary(Employee $employee)
     {
-        // Calculate based on pay frequency
         switch ($employee->pay_frequency) {
             case 'weekly':
                 return $employee->base_salary / 4;
@@ -84,8 +79,7 @@ class PayrollController extends Controller
 
     private function calculateTax($salary)
     {
-        // Simplified tax calculation - implement actual tax logic
-        return $salary * 0.15; // 15% tax
+        return $salary * 0.15;
     }
 
     public function authorizePayroll(Payroll $payroll)
