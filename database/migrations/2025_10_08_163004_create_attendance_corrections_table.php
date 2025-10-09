@@ -8,24 +8,16 @@ return new class extends Migration
 {
     public function up()
     {
-        Schema::create('attendance_corrections', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('attendance_id')->constrained()->onDelete('cascade');
-            $table->foreignId('employee_id')->constrained()->onDelete('cascade');
-            $table->date('correction_date');
-            $table->time('requested_clock_in')->nullable();
-            $table->time('requested_clock_out')->nullable();
-            $table->text('reason');
-            $table->enum('status', ['pending', 'approved', 'rejected'])->default('pending');
-            $table->text('admin_notes')->nullable();
-            $table->foreignId('reviewed_by')->nullable()->constrained('users');
-            $table->timestamp('reviewed_at')->nullable();
-            $table->timestamps();
+        Schema::table('attendance_corrections', function (Blueprint $table) {
+            // Change the enum values to match controller logic
+            $table->enum('correction_type', ['clock_in', 'clock_out', 'both_times', 'no_change'])->change();
         });
     }
 
     public function down()
     {
-        Schema::dropIfExists('attendance_corrections');
+        Schema::table('attendance_corrections', function (Blueprint $table) {
+            $table->enum('correction_type', ['clock_in', 'clock_out', 'both'])->change();
+        });
     }
 };

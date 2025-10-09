@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->date('date');
-            $table->enum('type', ['regular', 'special_non_working', 'national']);
+            $table->enum('type', ['regular', 'special', 'national']);
             $table->text('description')->nullable();
             $table->boolean('is_recurring')->default(false);
             $table->timestamps();

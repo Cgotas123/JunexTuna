@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Carbon\Carbon;
 
 class Attendance extends Model
 {
@@ -33,34 +34,26 @@ class Attendance extends Model
         return $this->belongsTo(Employee::class);
     }
 
-    // Relationship with Corrections
-    public function corrections()
-    {
-        return $this->hasMany(AttendanceCorrection::class);
-    }
-
     // Calculate total hours worked
     public function calculateTotalHours()
     {
         if ($this->clock_in && $this->clock_out) {
-            $start = \Carbon\Carbon::parse($this->clock_in);
-            $end = \Carbon\Carbon::parse($this->clock_out);
-            $this->total_hours = $start->diffInHours($end);
-            return $this->total_hours;
+            $start = Carbon::parse($this->clock_in);
+            $end = Carbon::parse($this->clock_out);
+            return round($end->diffInMinutes($start) / 60, 2);
         }
         return 0;
     }
 
-    // Check if employee is late
+    // Calculate late minutes (assuming 9:00 AM as start time)
     public function calculateLateMinutes()
     {
         if ($this->clock_in) {
-            $scheduledTime = \Carbon\Carbon::parse('09:00:00'); // Adjust as needed
-            $clockInTime = \Carbon\Carbon::parse($this->clock_in);
+            $clockInTime = Carbon::parse($this->clock_in);
+            $startTime = Carbon::parse('09:00');
             
-            if ($clockInTime->gt($scheduledTime)) {
-                $this->late_minutes = $clockInTime->diffInMinutes($scheduledTime);
-                return $this->late_minutes;
+            if ($clockInTime->gt($startTime)) {
+                return $clockInTime->diffInMinutes($startTime);
             }
         }
         return 0;
@@ -72,9 +65,19 @@ class Attendance extends Model
         return $query->whereDate('date', today());
     }
 
-    // Scope for date range
-    public function scopeDateRange($query, $startDate, $endDate)
+    // Scope for current week
+    public function scopeThisWeek($query)
     {
-        return $query->whereBetween('date', [$startDate, $endDate]);
+        return $query->whereBetween('date', [
+            now()->startOfWeek(),
+            now()->endOfWeek()
+        ]);
+    }
+
+    // Scope for current month
+    public function scopeThisMonth($query)
+    {
+        return $query->whereMonth('date', now()->month)
+                    ->whereYear('date', now()->year);
     }
 }

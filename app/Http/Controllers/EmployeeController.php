@@ -1,21 +1,48 @@
 <?php
-// app/Http/Controllers/EmployeeController.php
-
 namespace App\Http\Controllers;
 
 use App\Models\Employee;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Validation\Rules;
+use Illuminate\Support\Str;
 
 class EmployeeController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Use paginate instead of get() to enable pagination
-        $employees = Employee::with('user')->latest()->paginate(10); // 10 employees per page
+        $query = Employee::query();
+
+        // Search functionality
+        if ($request->has('search') && $request->search != '') {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('first_name', 'like', "%{$search}%")
+                  ->orWhere('last_name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('position', 'like', "%{$search}%")
+                  ->orWhere('department', 'like', "%{$search}%")
+                  ->orWhere('employee_id', 'like', "%{$search}%");
+            });
+        }
+
+        // Department filter
+        if ($request->has('department') && $request->department != '') {
+            $query->where('department', $request->department);
+        }
+
+        // Status filter
+        if ($request->has('status') && $request->status != '') {
+            $query->where('status', $request->status);
+        }
+
+        // Employment type filter
+        if ($request->has('employment_type') && $request->employment_type != '') {
+            $query->where('employment_type', $request->employment_type);
+        }
+
+        $employees = $query->latest()->paginate(10);
+
         return view('employees.index', compact('employees'));
     }
 
@@ -26,100 +53,72 @@ class EmployeeController extends Controller
 
     public function store(Request $request)
     {
+        \Log::info('Employee Store Request:', $request->all());
+
         $request->validate([
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:employees',
-            'phone' => 'nullable|string|max:20',
-            'position' => 'required|string|max:255',
+            'email' => 'required|email|unique:employees,email',
+            'phone' => 'required|string|max:20',
             'department' => 'required|string|max:255',
+            'position' => 'required|string|max:255',
             'employment_type' => 'required|in:full_time,part_time,contract,temporary',
             'base_salary' => 'required|numeric|min:0',
-            'pay_frequency' => 'required|in:monthly,bi_weekly,weekly',
+            'pay_frequency' => 'required|in:weekly,bi_weekly,monthly',
             'hire_date' => 'required|date',
         ]);
 
         try {
-            // ✅ CRITICAL FIX: Check if user already exists with this email
-            $existingUser = User::where('email', $request->email)->first();
-            
-            if ($existingUser) {
-                return redirect()->back()
-                    ->withInput()
-                    ->with('error', 'The email address "'.$request->email.'" is already registered in the system. Please use a different email address.');
-            }
+            \Log::info('Starting employee creation process');
 
-            // Generate employee ID
-            $latestEmployee = Employee::latest()->first();
-            $nextId = $latestEmployee ? intval(substr($latestEmployee->employee_id, 3)) + 1 : 1;
-            $employeeId = 'EMP' . str_pad($nextId, 4, '0', STR_PAD_LEFT);
-
-            // Create user account
+            // Create user account first
             $user = User::create([
                 'name' => $request->first_name . ' ' . $request->last_name,
                 'email' => $request->email,
-                'password' => Hash::make('password123'), // Default password
+                'password' => Hash::make('password123'),
+                'role' => 'employee',
             ]);
 
-            // Build employee data array with column existence checks
-            $employeeData = [];
+            \Log::info('User created with ID: ' . $user->id);
 
-            // Required fields - check if they exist in table
-            $requiredFields = [
+            // Generate employee ID
+            $employeeId = 'EMP' . str_pad(Employee::count() + 1, 4, '0', STR_PAD_LEFT);
+
+            // Create employee record
+            $employee = Employee::create([
                 'user_id' => $user->id,
                 'employee_id' => $employeeId,
                 'first_name' => $request->first_name,
                 'last_name' => $request->last_name,
                 'email' => $request->email,
                 'phone' => $request->phone,
-                'hire_date' => $request->hire_date,
-                'position' => $request->position,
                 'department' => $request->department,
+                'position' => $request->position,
                 'employment_type' => $request->employment_type,
                 'base_salary' => $request->base_salary,
                 'pay_frequency' => $request->pay_frequency,
+                'hire_date' => $request->hire_date,
                 'status' => 'active',
-            ];
+            ]);
 
-            foreach ($requiredFields as $column => $value) {
-                if (Schema::hasColumn('employees', $column)) {
-                    $employeeData[$column] = $value;
-                }
-            }
+            \Log::info('Employee created successfully with ID: ' . $employee->id);
 
-            // Optional fields - only add if they exist in table and request
-            $optionalFields = [
-                'address', 'city', 'state', 'zip_code', 'country', 'date_of_birth',
-                'bank_name', 'bank_account_number', 'social_security_number',
-                'emergency_contact_name', 'emergency_contact_phone', 'notes'
-            ];
-
-            foreach ($optionalFields as $field) {
-                if (Schema::hasColumn('employees', $field) && $request->filled($field)) {
-                    $employeeData[$field] = $request->$field;
-                }
-            }
-
-            // Create employee record
-            $employee = Employee::create($employeeData);
-
-            return redirect()->route('employees.index')->with('success', 'Employee created successfully.');
+            return redirect()->route('employees.index')->with('success', 'Employee created successfully!');
 
         } catch (\Exception $e) {
-            // If user was created but employee failed, delete the user
+            \Log::error('Error creating employee: ' . $e->getMessage());
+
+            // Delete user if employee creation failed
             if (isset($user)) {
                 $user->delete();
             }
-            
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'Error creating employee: ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Error creating employee: ' . $e->getMessage())->withInput();
         }
     }
 
     public function show(Employee $employee)
     {
-        $employee->load('payrolls');
         return view('employees.show', compact('employee'));
     }
 
@@ -133,67 +132,47 @@ class EmployeeController extends Controller
         $request->validate([
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:employees,email,' . $employee->id,
-            'phone' => 'nullable|string|max:20',
-            'position' => 'required|string|max:255',
+            'email' => 'required|email|unique:employees,email,' . $employee->id,
+            'phone' => 'required|string|max:20',
             'department' => 'required|string|max:255',
+            'position' => 'required|string|max:255',
             'employment_type' => 'required|in:full_time,part_time,contract,temporary',
             'base_salary' => 'required|numeric|min:0',
-            'pay_frequency' => 'required|in:monthly,bi_weekly,weekly',
+            'pay_frequency' => 'required|in:weekly,bi_weekly,monthly',
+            'hire_date' => 'required|date',
         ]);
 
         try {
-            // Build update data with column existence checks
-            $updateData = [];
+            $employee->update($request->all());
 
-            $fieldsToUpdate = [
-                'first_name' => $request->first_name,
-                'last_name' => $request->last_name,
-                'email' => $request->email,
-                'phone' => $request->phone,
-                'position' => $request->position,
-                'department' => $request->department,
-                'employment_type' => $request->employment_type,
-                'base_salary' => $request->base_salary,
-                'pay_frequency' => $request->pay_frequency,
-            ];
-
-            foreach ($fieldsToUpdate as $column => $value) {
-                if (Schema::hasColumn('employees', $column)) {
-                    $updateData[$column] = $value;
-                }
+            // Update user if exists
+            if ($employee->user) {
+                $employee->user->update([
+                    'name' => $request->first_name . ' ' . $request->last_name,
+                    'email' => $request->email,
+                ]);
             }
 
-            $employee->update($updateData);
-
-            // Update user email if changed
-            if ($employee->user && $employee->user->email !== $request->email) {
-                $employee->user->update(['email' => $request->email]);
-            }
-
-            return redirect()->route('employees.index')->with('success', 'Employee updated successfully.');
+            return redirect()->route('employees.index')->with('success', 'Employee updated successfully!');
 
         } catch (\Exception $e) {
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'Error updating employee: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error updating employee: ' . $e->getMessage())->withInput();
         }
     }
 
     public function destroy(Employee $employee)
     {
         try {
-            // Check if status column exists before updating
-            if (Schema::hasColumn('employees', 'status')) {
-                $employee->update(['status' => 'terminated']);
-            } else {
-                $employee->delete();
+            // Delete user if exists
+            if ($employee->user) {
+                $employee->user->delete();
             }
             
-            return redirect()->route('employees.index')->with('success', 'Employee terminated successfully.');
+            $employee->delete();
             
+            return redirect()->route('employees.index')->with('success', 'Employee deleted successfully!');
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Error terminating employee: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error deleting employee: ' . $e->getMessage());
         }
     }
 }

@@ -14,19 +14,24 @@ class Payroll extends Model
         'pay_date',
         'basic_salary',
         'overtime_pay',
+        'holiday_pay',
         'bonuses',
         'allowances',
         'deductions',
         'tax_amount',
         'net_salary',
         'status',
-        'notes'
+        'notes',
+        'days_worked',
+        'days_absent',
+        'late_minutes'
     ];
 
     protected $casts = [
         'pay_date' => 'date',
         'basic_salary' => 'decimal:2',
         'overtime_pay' => 'decimal:2',
+        'holiday_pay' => 'decimal:2',
         'bonuses' => 'decimal:2',
         'allowances' => 'decimal:2',
         'deductions' => 'decimal:2',
@@ -39,9 +44,14 @@ class Payroll extends Model
         return $this->belongsTo(Employee::class);
     }
 
+    public function items()
+    {
+        return $this->hasMany(PayrollItem::class);
+    }
+
     public function calculateNetSalary()
     {
-        $this->net_salary = ($this->basic_salary + $this->overtime_pay + $this->bonuses + $this->allowances) 
+        $this->net_salary = ($this->basic_salary + $this->overtime_pay + $this->holiday_pay + $this->bonuses + $this->allowances) 
                           - ($this->deductions + $this->tax_amount);
         return $this->net_salary;
     }
@@ -49,5 +59,25 @@ class Payroll extends Model
     public function scopeCurrentPeriod($query, $period)
     {
         return $query->where('payroll_period', $period);
+    }
+
+    public function getStatusColorAttribute()
+    {
+        switch ($this->status) {
+            case 'paid':
+                return '#48bb78';
+            case 'approved':
+                return '#4299e1';
+            case 'processed':
+                return '#ed8936';
+            case 'draft':
+            default:
+                return '#a0aec0';
+        }
+    }
+
+    public function getFormattedNetSalaryAttribute()
+    {
+        return '₱' . number_format($this->net_salary, 2);
     }
 }

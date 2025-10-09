@@ -22,16 +22,22 @@ class Holiday extends Model
         'is_recurring' => 'boolean',
     ];
 
-    // Scope for upcoming holidays
-    public function scopeUpcoming($query)
+    // Get type badge color
+    public function getTypeBadgeAttribute()
     {
-        return $query->where('date', '>=', now())->orderBy('date');
+        $colors = [
+            'regular' => 'bg-blue-100 text-blue-800',
+            'special' => 'bg-green-100 text-green-800',
+            'national' => 'bg-red-100 text-red-800',
+        ];
+
+        return $colors[$this->type] ?? 'bg-gray-100 text-gray-800';
     }
 
-    // Scope for this year
-    public function scopeThisYear($query)
+    // Check if holiday is upcoming
+    public function getIsUpcomingAttribute()
     {
-        return $query->whereYear('date', now()->year);
+        return $this->date->isFuture();
     }
 
     // Scope for recurring holidays
@@ -40,15 +46,9 @@ class Holiday extends Model
         return $query->where('is_recurring', true);
     }
 
-    // Check if holiday is today
-    public function getIsTodayAttribute()
+    // Scope for upcoming holidays
+    public function scopeUpcoming($query)
     {
-        return $this->date->isToday();
-    }
-
-    // Get holiday type with formatted name
-    public function getFormattedTypeAttribute()
-    {
-        return str_replace('_', ' ', ucfirst($this->type));
+        return $query->where('date', '>=', now()->startOfDay());
     }
 }

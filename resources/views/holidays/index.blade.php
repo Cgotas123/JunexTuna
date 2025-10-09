@@ -4,39 +4,37 @@
 <div class="container-fluid">
     <!-- Page Title -->
     <h1 class="page-title">
-        <i class="fas fa-calendar-day"></i> Holiday Management
+        <i class="fas fa-calendar-alt"></i> Holiday Management
     </h1>
 
     <!-- Statistics Cards -->
     <div class="stats-grid">
         <div class="stat-card">
-            <i class="fas fa-calendar-alt"></i>
+            <i class="fas fa-calendar"></i>
             <h3>TOTAL HOLIDAYS</h3>
-            <div class="number">{{ $holidays->count() }}</div>
+            <div class="number">{{ $stats['total_holidays'] }}</div>
         </div>
         <div class="stat-card">
             <i class="fas fa-star"></i>
             <h3>REGULAR HOLIDAYS</h3>
-            <div class="number">{{ $holidays->where('type', 'regular')->count() }}</div>
+            <div class="number">{{ $stats['regular_holidays'] }}</div>
         </div>
         <div class="stat-card">
             <i class="fas fa-calendar-check"></i>
             <h3>SPECIAL HOLIDAYS</h3>
-            <div class="number">{{ $holidays->where('type', 'special_non_working')->count() }}</div>
+            <div class="number">{{ $stats['special_holidays'] }}</div>
         </div>
         <div class="stat-card">
             <i class="fas fa-flag"></i>
             <h3>NATIONAL HOLIDAYS</h3>
-            <div class="number">{{ $holidays->where('type', 'national')->count() }}</div>
+            <div class="number">{{ $stats['national_holidays'] }}</div>
         </div>
     </div>
 
     <!-- Action Buttons -->
     <div class="card" style="margin-bottom: 20px;">
         <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="color: #2d3748; margin: 0;">
-                <i class="fas fa-list"></i> Holidays List
-            </h3>
+            <h3 style="color: #2d3748; margin: 0;">Holidays List</h3>
             <a href="{{ route('holidays.create') }}" class="btn btn-success">
                 <i class="fas fa-plus"></i> Add New Holiday
             </a>
@@ -46,34 +44,8 @@
     <!-- Success Message -->
     @if(session('success'))
         <div style="background: #48bb78; color: white; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
-            {{ session('success') }}
+            <i class="fas fa-check-circle"></i> {{ session('success') }}
         </div>
-    @endif
-
-    <!-- Upcoming Holidays -->
-    @if($upcomingHolidays->count() > 0)
-    <div class="card" style="margin-bottom: 20px;">
-        <h3 style="color: #2d3748; margin-bottom: 15px;">
-            <i class="fas fa-clock"></i> Upcoming Holidays
-        </h3>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
-            @foreach($upcomingHolidays as $holiday)
-            <div style="background: #f7fafc; padding: 15px; border-radius: 8px; border-left: 4px solid #667eea;">
-                <div style="font-weight: 600; color: #2d3748;">{{ $holiday->name }}</div>
-                <div style="color: #718096; font-size: 14px;">
-                    {{ $holiday->date->format('M d, Y') }}
-                </div>
-                <div>
-                    <span style="padding: 2px 8px; border-radius: 12px; font-size: 12px; 
-                        background: {{ $holiday->type == 'regular' ? '#4299e1' : ($holiday->type == 'special_non_working' ? '#ed8936' : '#48bb78') }};
-                        color: white;">
-                        {{ $holiday->formatted_type }}
-                    </span>
-                </div>
-            </div>
-            @endforeach
-        </div>
-    </div>
     @endif
 
     <!-- Holidays Table -->
@@ -95,24 +67,22 @@
                     <tr>
                         <td>
                             <strong>{{ $holiday->name }}</strong>
-                            @if($holiday->is_today)
-                            <span style="background: #e53e3e; color: white; padding: 2px 6px; border-radius: 10px; font-size: 10px; margin-left: 5px;">
-                                TODAY
-                            </span>
+                            @if($holiday->is_upcoming)
+                                <span style="background: #ed8936; color: white; padding: 2px 6px; border-radius: 10px; font-size: 10px; margin-left: 5px;">
+                                    UPCOMING
+                                </span>
                             @endif
                         </td>
                         <td>
                             <strong>{{ $holiday->date->format('M d, Y') }}</strong>
                             <br>
-                            <small style="color: #718096;">
-                                {{ $holiday->date->format('l') }}
-                            </small>
+                            <small style="color: #718096;">{{ $holiday->date->format('l') }}</small>
                         </td>
                         <td>
-                            <span style="padding: 6px 12px; border-radius: 15px; font-size: 12px; font-weight: 600;
-                                background: {{ $holiday->type == 'regular' ? '#4299e1' : ($holiday->type == 'special_non_working' ? '#ed8936' : '#48bb78') }};
-                                color: white;">
-                                {{ $holiday->formatted_type }}
+                            <span style="padding: 6px 12px; border-radius: 15px; font-size: 12px; font-weight: 600; 
+                                background: {{ $holiday->type == 'regular' ? '#4299e1' : ($holiday->type == 'special' ? '#48bb78' : '#f56565') }};
+                                color: white; text-transform: capitalize;">
+                                {{ $holiday->type }}
                             </span>
                         </td>
                         <td>
@@ -154,11 +124,7 @@
                         <td colspan="6" style="text-align: center; padding: 40px; color: #718096;">
                             <i class="fas fa-calendar-times fa-3x" style="margin-bottom: 20px; opacity: 0.5;"></i>
                             <br>
-                            No holidays found. 
-                            <br>
-                            <a href="{{ route('holidays.create') }}" style="color: #667eea; text-decoration: none;">
-                                Add your first holiday
-                            </a>
+                            No holidays found. <a href="{{ route('holidays.create') }}" style="color: #667eea;">Add your first holiday</a>
                         </td>
                     </tr>
                     @endforelse

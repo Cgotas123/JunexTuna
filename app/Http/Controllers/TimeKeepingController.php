@@ -20,10 +20,29 @@ class TimekeepingController extends Controller
         $employees = Employee::all();
         
         // Get statistics
-        $attendanceController = new AttendanceController();
-        $stats = $attendanceController->getAttendanceStats();
+        $stats = $this->getAttendanceStats();
         
         return view('timekeeping.index', compact('attendances', 'employees', 'stats'));
+    }
+
+    // Get attendance statistics
+    public function getAttendanceStats()
+    {
+        $today = today();
+        
+        return [
+            'clocked_in_today' => Attendance::whereDate('date', $today)
+                ->whereNotNull('clock_in')
+                ->count(),
+            'pending_requests' => 0, // You can implement this later
+            'this_week' => Attendance::whereBetween('date', [
+                $today->startOfWeek(), 
+                $today->endOfWeek()
+            ])->where('status', 'present')->count(),
+            'absences' => Attendance::whereDate('date', $today)
+                ->where('status', 'absent')
+                ->count(),
+        ];
     }
 
     // Show all attendance records with filters
@@ -32,11 +51,12 @@ class TimekeepingController extends Controller
         $query = Attendance::with('employee')->latest();
 
         // Filter by date range
-        if ($request->has('start_date') && $request->has('end_date')) {
-            $query->whereBetween('date', [$request->start_date, $request->end_date]);
-        } else {
-            // Default to current month
-            $query->whereMonth('date', now()->month);
+        if ($request->has('start_date') && $request->start_date) {
+            $query->whereDate('date', '>=', $request->start_date);
+        }
+        
+        if ($request->has('end_date') && $request->end_date) {
+            $query->whereDate('date', '<=', $request->end_date);
         }
 
         // Filter by employee
@@ -50,7 +70,7 @@ class TimekeepingController extends Controller
         }
 
         $attendances = $query->paginate(20);
-        $employees = Employee::active()->get();
+        $employees = Employee::all();
 
         return view('timekeeping.records', compact('attendances', 'employees'));
     }
@@ -58,7 +78,7 @@ class TimekeepingController extends Controller
     // Show form to create manual attendance
     public function create()
     {
-        $employees = Employee::active()->get();
+        $employees = Employee::all();
         return view('timekeeping.create', compact('employees'));
     }
 
@@ -94,6 +114,12 @@ class TimekeepingController extends Controller
         if (in_array($request->status, ['present', 'late', 'half_day'])) {
             $attendanceData['clock_in'] = $request->clock_in;
             $attendanceData['clock_out'] = $request->clock_out;
+            
+            // Calculate total hours and late minutes
+            if ($request->clock_in && $request->clock_out) {
+                $attendanceData['total_hours'] = $this->calculateTotalHours($request->clock_in, $request->clock_out);
+                $attendanceData['late_minutes'] = $this->calculateLateMinutes($request->clock_in);
+            }
         } else {
             // For absent status, clear clock in/out times
             $attendanceData['clock_in'] = null;
@@ -102,15 +128,7 @@ class TimekeepingController extends Controller
             $attendanceData['late_minutes'] = 0;
         }
 
-        $attendance = Attendance::create($attendanceData);
-
-        // Calculate hours and late minutes if clock_out is provided and status is present/late
-        if ($request->clock_out && in_array($request->status, ['present', 'late', 'half_day'])) {
-            $attendance->update([
-                'total_hours' => $attendance->calculateTotalHours(),
-                'late_minutes' => $attendance->calculateLateMinutes(),
-            ]);
-        }
+        Attendance::create($attendanceData);
 
         return redirect()->route('timekeeping.records')->with('success', 'Attendance record created successfully.');
     }
@@ -118,7 +136,7 @@ class TimekeepingController extends Controller
     // Show form to edit attendance
     public function edit(Attendance $attendance)
     {
-        $employees = Employee::active()->get();
+        $employees = Employee::all();
         return view('timekeeping.edit', compact('attendance', 'employees'));
     }
 
@@ -148,9 +166,8 @@ class TimekeepingController extends Controller
             
             // Calculate hours if both times are provided
             if ($request->clock_in && $request->clock_out) {
-                $tempAttendance = new Attendance($attendanceData);
-                $attendanceData['total_hours'] = $tempAttendance->calculateTotalHours();
-                $attendanceData['late_minutes'] = $tempAttendance->calculateLateMinutes();
+                $attendanceData['total_hours'] = $this->calculateTotalHours($request->clock_in, $request->clock_out);
+                $attendanceData['late_minutes'] = $this->calculateLateMinutes($request->clock_in);
             }
         } else {
             // For absent status, clear clock in/out times and hours
@@ -172,66 +189,81 @@ class TimekeepingController extends Controller
         return redirect()->route('timekeeping.records')->with('success', 'Attendance record deleted successfully.');
     }
 
-    // Mark employee as present
-    public function markPresent(Request $request)
+    // Manual Clock In
+    public function manualClockIn(Request $request)
     {
         $request->validate([
             'employee_id' => 'required|exists:employees,id',
-            'date' => 'required|date',
         ]);
 
-        // Check if attendance already exists
+        $today = today()->format('Y-m-d');
+        $currentTime = now()->format('H:i');
+
+        // Check if attendance already exists for today
         $existingAttendance = Attendance::where('employee_id', $request->employee_id)
-            ->whereDate('date', $request->date)
+            ->whereDate('date', $today)
             ->first();
 
         if ($existingAttendance) {
-            return redirect()->back()->with('error', 'Attendance record already exists for this employee on the selected date.');
+            // Update existing record
+            if ($existingAttendance->clock_in) {
+                return redirect()->route('timekeeping.index')->with('error', 'Employee already clocked in today.');
+            }
+            
+            $existingAttendance->update([
+                'clock_in' => $currentTime,
+                'status' => $this->calculateLateMinutes($currentTime) > 0 ? 'late' : 'present',
+                'late_minutes' => $this->calculateLateMinutes($currentTime),
+            ]);
+        } else {
+            // Create new attendance record
+            Attendance::create([
+                'employee_id' => $request->employee_id,
+                'date' => $today,
+                'clock_in' => $currentTime,
+                'status' => $this->calculateLateMinutes($currentTime) > 0 ? 'late' : 'present',
+                'late_minutes' => $this->calculateLateMinutes($currentTime),
+                'total_hours' => 0,
+            ]);
         }
 
-        Attendance::create([
-            'employee_id' => $request->employee_id,
-            'date' => $request->date,
-            'status' => 'present',
-            'clock_in' => '09:00', // Default clock in time
-            'clock_out' => '17:00', // Default clock out time
-            'total_hours' => 8, // Default 8 hours
-            'late_minutes' => 0,
-        ]);
-
-        return redirect()->route('timekeeping.records')->with('success', 'Employee marked as present successfully.');
+        return redirect()->route('timekeeping.index')->with('success', 'Employee clocked in successfully.');
     }
 
-    // Mark employee as absent
-    public function markAbsent(Request $request)
+    // Manual Clock Out
+    public function manualClockOut(Request $request)
     {
         $request->validate([
             'employee_id' => 'required|exists:employees,id',
-            'date' => 'required|date',
-            'reason' => 'nullable|string|max:500',
         ]);
 
-        // Check if attendance already exists
-        $existingAttendance = Attendance::where('employee_id', $request->employee_id)
-            ->whereDate('date', $request->date)
+        $today = today()->format('Y-m-d');
+        $currentTime = now()->format('H:i');
+
+        // Find today's attendance record
+        $attendance = Attendance::where('employee_id', $request->employee_id)
+            ->whereDate('date', $today)
             ->first();
 
-        if ($existingAttendance) {
-            return redirect()->back()->with('error', 'Attendance record already exists for this employee on the selected date.');
+        if (!$attendance) {
+            return redirect()->route('timekeeping.index')->with('error', 'No clock-in record found for today.');
         }
 
-        Attendance::create([
-            'employee_id' => $request->employee_id,
-            'date' => $request->date,
-            'status' => 'absent',
-            'notes' => $request->reason,
-            'clock_in' => null,
-            'clock_out' => null,
-            'total_hours' => 0,
-            'late_minutes' => 0,
+        if ($attendance->clock_out) {
+            return redirect()->route('timekeeping.index')->with('error', 'Employee already clocked out today.');
+        }
+
+        // Calculate total hours
+        $clockIn = Carbon::parse($attendance->clock_in);
+        $clockOut = Carbon::parse($currentTime);
+        $totalHours = $clockOut->diffInMinutes($clockIn) / 60;
+
+        $attendance->update([
+            'clock_out' => $currentTime,
+            'total_hours' => round($totalHours, 2),
         ]);
 
-        return redirect()->route('timekeeping.records')->with('success', 'Employee marked as absent successfully.');
+        return redirect()->route('timekeeping.index')->with('success', 'Employee clocked out successfully.');
     }
 
     // Quick mark present/absent for multiple employees
@@ -325,5 +357,26 @@ class TimekeepingController extends Controller
         }
 
         return redirect()->route('timekeeping.records')->with('success', $message);
+    }
+
+    // Helper method to calculate total hours
+    private function calculateTotalHours($clockIn, $clockOut)
+    {
+        $start = Carbon::parse($clockIn);
+        $end = Carbon::parse($clockOut);
+        return round($end->diffInMinutes($start) / 60, 2);
+    }
+
+    // Helper method to calculate late minutes (assuming 9:00 AM as start time)
+    private function calculateLateMinutes($clockIn)
+    {
+        $clockInTime = Carbon::parse($clockIn);
+        $startTime = Carbon::parse('09:00');
+        
+        if ($clockInTime->gt($startTime)) {
+            return $clockInTime->diffInMinutes($startTime);
+        }
+        
+        return 0;
     }
 }

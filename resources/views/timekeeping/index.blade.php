@@ -36,21 +36,57 @@
         <div class="d-flex justify-content-between align-items-center">
             <h3 style="color: #2d3748; margin: 0;">Timekeeping Actions</h3>
             <div style="display: flex; gap: 10px;">
-                <form action="{{ route('attendance.clockIn') }}" method="POST" style="display: inline;">
+                <!-- Manual Clock In Form -->
+                <form action="{{ route('timekeeping.manual-clock-in') }}" method="POST" style="display: inline;">
                     @csrf
-                    <button type="submit" class="btn btn-success">
-                        <i class="fas fa-sign-in-alt"></i> Clock In
-                    </button>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <select name="employee_id" class="form-control" style="width: 200px;" required>
+                            <option value="">Select Employee</option>
+                            @foreach($employees as $employee)
+                            <option value="{{ $employee->id }}">
+                                {{ $employee->first_name }} {{ $employee->last_name }}
+                            </option>
+                            @endforeach
+                        </select>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-sign-in-alt"></i> Clock In
+                        </button>
+                    </div>
                 </form>
-                <form action="{{ route('attendance.clockOut') }}" method="POST" style="display: inline;">
+
+                <!-- Manual Clock Out Form -->
+                <form action="{{ route('timekeeping.manual-clock-out') }}" method="POST" style="display: inline;">
                     @csrf
-                    <button type="submit" class="btn btn-warning">
-                        <i class="fas fa-sign-out-alt"></i> Clock Out
-                    </button>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <select name="employee_id" class="form-control" style="width: 200px;" required>
+                            <option value="">Select Employee</option>
+                            @foreach($employees as $employee)
+                            <option value="{{ $employee->id }}">
+                                {{ $employee->first_name }} {{ $employee->last_name }}
+                            </option>
+                            @endforeach
+                        </select>
+                        <button type="submit" class="btn btn-warning">
+                            <i class="fas fa-sign-out-alt"></i> Clock Out
+                        </button>
+                    </div>
                 </form>
             </div>
         </div>
     </div>
+
+    <!-- Success/Error Messages -->
+    @if(session('success'))
+        <div style="background: #48bb78; color: white; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+            <i class="fas fa-check-circle"></i> {{ session('success') }}
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div style="background: #f56565; color: white; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+            <i class="fas fa-exclamation-circle"></i> {{ session('error') }}
+        </div>
+    @endif
 
     <!-- Today's Attendance -->
     <div class="card">
@@ -136,9 +172,9 @@
                 <i class="fas fa-chart-bar"></i> Reports
             </h3>
             <p>Generate attendance reports and analytics.</p>
-            <button class="btn btn-secondary" disabled>
-                <i class="fas fa-download"></i> Generate Report
-            </button>
+            <a href="{{ route('timekeeping.records') }}" class="btn btn-secondary">
+                <i class="fas fa-list"></i> View All Records
+            </a>
         </div>
     </div>
 </div>
@@ -187,5 +223,71 @@
     .btn-warning { background: #ed8936; color: white; }
     .btn-info { background: #4299e1; color: white; }
     .btn-secondary { background: #a0aec0; color: white; }
+    
+    .form-control {
+        padding: 8px 12px;
+        border: 1px solid #cbd5e0;
+        border-radius: 6px;
+        font-size: 14px;
+    }
+    .form-control:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+    }
+    
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin-bottom: 30px;
+    }
+    .stat-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 25px;
+        border-radius: 10px;
+        color: white;
+        box-shadow: 0 4px 15px rgba(102,126,234,0.3);
+    }
+    .stat-card i {
+        font-size: 32px;
+        margin-bottom: 10px;
+        opacity: 0.9;
+    }
+    .stat-card h3 {
+        font-size: 14px;
+        font-weight: 500;
+        margin-bottom: 8px;
+        opacity: 0.9;
+    }
+    .stat-card .number {
+        font-size: 28px;
+        font-weight: 700;
+    }
+    
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+    }
+    @media (max-width: 768px) {
+        .grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    
+    .card {
+        background: white;
+        padding: 30px;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        margin-bottom: 20px;
+    }
+    
+    .page-title {
+        color: #2d3748;
+        font-size: 32px;
+        margin-bottom: 30px;
+    }
 </style>
 @endsection

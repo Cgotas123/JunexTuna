@@ -1,249 +1,206 @@
-@extends('layout.app')
+@extends('Layout.app')
 
 @section('content')
-<div class="container-fluid">
-    <!-- Page Title -->
-    <h1 class="page-title">
-        <i class="fas fa-users"></i> Employee Information
-    </h1>
+    <h1 class="page-title"><i class="fas fa-user-plus"></i> Create New Employee</h1>
 
-    <!-- Statistics Cards -->
-    <div class="stats-grid">
-        <div class="stat-card">
-            <i class="fas fa-users"></i>
-            <h3>TOTAL EMPLOYEES</h3>
-            <div class="number">
-                @php
-                    try {
-                        echo \App\Models\Employee::count();
-                    } catch (Exception $e) {
-                        echo '0';
-                    }
-                @endphp
-            </div>
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <ul>
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
         </div>
-        <div class="stat-card">
-            <i class="fas fa-user-check"></i>
-            <h3>ACTIVE EMPLOYEES</h3>
-            <div class="number">
-                @php
-                    try {
-                        echo \App\Models\Employee::where('status', 'active')->count();
-                    } catch (Exception $e) {
-                        echo '0';
-                    }
-                @endphp
-            </div>
-        </div>
-        <div class="stat-card">
-            <i class="fas fa-money-bill-wave"></i>
-            <h3>AVERAGE SALARY</h3>
-            <div class="number">
-                @php
-                    try {
-                        echo '$' . number_format(\App\Models\Employee::avg('base_salary') ?? 0, 2);
-                    } catch (Exception $e) {
-                        echo '$0.00';
-                    }
-                @endphp
-            </div>
-        </div>
-        <div class="stat-card">
-            <i class="fas fa-building"></i>
-            <h3>DEPARTMENTS</h3>
-            <div class="number">
-                @php
-                    try {
-                        echo \App\Models\Employee::distinct('department')->count('department');
-                    } catch (Exception $e) {
-                        echo '0';
-                    }
-                @endphp
-            </div>
-        </div>
-    </div>
+    @endif
 
-    <!-- Action Buttons -->
+    @if(session('error'))
+        <div class="alert alert-danger">
+            {{ session('error') }}
+        </div>
+    @endif
+
     <div class="card">
-        <div class="d-flex justify-content-between align-items-center">
-            <h3 style="color: #2d3748; margin: 0;">Employee List</h3>
-            <a href="{{ route('employees.create') }}" class="btn btn-success">
-                <i class="fas fa-user-plus"></i> Add New Employee
-            </a>
-        </div>
+        <form action="{{ route('employees.store') }}" method="POST">
+            @csrf
+            
+            <h2 style="color:#2d3748;margin-bottom:20px;">Personal Information</h2>
+            
+            <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div>
+                    <label for="first_name">First Name *</label>
+                    <input type="text" id="first_name" name="first_name" class="form-control" value="{{ old('first_name') }}" required>
+                </div>
+                <div>
+                    <label for="last_name">Last Name *</label>
+                    <input type="text" id="last_name" name="last_name" class="form-control" value="{{ old('last_name') }}" required>
+                </div>
+            </div>
+
+            <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
+                <div>
+                    <label for="email">Email *</label>
+                    <input type="email" id="email" name="email" class="form-control" value="{{ old('email') }}" required>
+                </div>
+                <div>
+                    <label for="phone">Phone *</label>
+                    <input type="text" id="phone" name="phone" class="form-control" value="{{ old('phone') }}" required>
+                </div>
+            </div>
+
+            <div style="margin-top: 20px;">
+                <label for="address">Address</label>
+                <input type="text" id="address" name="address" class="form-control" value="{{ old('address') }}">
+            </div>
+
+            <div class="grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-top: 20px;">
+                <div>
+                    <label for="city">City</label>
+                    <input type="text" id="city" name="city" class="form-control" value="{{ old('city') }}">
+                </div>
+                <div>
+                    <label for="state">State</label>
+                    <input type="text" id="state" name="state" class="form-control" value="{{ old('state') }}">
+                </div>
+                <div>
+                    <label for="zip_code">Zip Code</label>
+                    <input type="text" id="zip_code" name="zip_code" class="form-control" value="{{ old('zip_code') }}">
+                </div>
+            </div>
+
+            <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
+                <div>
+                    <label for="date_of_birth">Date of Birth</label>
+                    <input type="date" id="date_of_birth" name="date_of_birth" class="form-control" value="{{ old('date_of_birth') }}">
+                </div>
+                <div>
+                    <label for="hire_date">Hire Date *</label>
+                    <input type="date" id="hire_date" name="hire_date" class="form-control" value="{{ old('hire_date') }}" required>
+                </div>
+            </div>
+
+            <h2 style="color:#2d3748;margin-bottom:20px;margin-top:30px;">Employment Information</h2>
+
+            <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div>
+                    <label for="position">Position *</label>
+                    <input type="text" id="position" name="position" class="form-control" value="{{ old('position') }}" required>
+                </div>
+                <div>
+                    <label for="department">Department *</label>
+                    <input type="text" id="department" name="department" class="form-control" value="{{ old('department') }}" required>
+                </div>
+            </div>
+
+            <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
+                <div>
+                    <label for="employment_type">Employment Type *</label>
+                    <select id="employment_type" name="employment_type" class="form-control" required>
+                        <option value="">Select Type</option>
+                        <option value="full_time" {{ old('employment_type') == 'full_time' ? 'selected' : '' }}>Full Time</option>
+                        <option value="part_time" {{ old('employment_type') == 'part_time' ? 'selected' : '' }}>Part Time</option>
+                        <option value="contract" {{ old('employment_type') == 'contract' ? 'selected' : '' }}>Contract</option>
+                        <option value="temporary" {{ old('employment_type') == 'temporary' ? 'selected' : '' }}>Temporary</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="status">Status *</label>
+                    <select id="status" name="status" class="form-control" required>
+                        <option value="">Select Status</option>
+                        <option value="active" {{ old('status') == 'active' ? 'selected' : '' }}>Active</option>
+                        <option value="inactive" {{ old('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
+                        <option value="suspended" {{ old('status') == 'suspended' ? 'selected' : '' }}>Suspended</option>
+                        <option value="terminated" {{ old('status') == 'terminated' ? 'selected' : '' }}>Terminated</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
+                <div>
+                    <label for="base_salary">Base Salary *</label>
+                    <input type="number" id="base_salary" name="base_salary" class="form-control" step="0.01" min="0" value="{{ old('base_salary') }}" required>
+                </div>
+                <div>
+                    <label for="pay_frequency">Pay Frequency *</label>
+                    <select id="pay_frequency" name="pay_frequency" class="form-control" required>
+                        <option value="">Select Pay Frequency</option>
+                        <option value="monthly" {{ old('pay_frequency') == 'monthly' ? 'selected' : '' }}>Monthly</option>
+                        <option value="bi_weekly" {{ old('pay_frequency') == 'bi_weekly' ? 'selected' : '' }}>Bi-Weekly</option>
+                        <option value="weekly" {{ old('pay_frequency') == 'weekly' ? 'selected' : '' }}>Weekly</option>
+                    </select>
+                </div>
+            </div>
+
+            <h2 style="color:#2d3748;margin-bottom:20px;margin-top:30px;">Bank & Emergency Information</h2>
+
+            <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div>
+                    <label for="bank_name">Bank Name</label>
+                    <input type="text" id="bank_name" name="bank_name" class="form-control" value="{{ old('bank_name') }}">
+                </div>
+                <div>
+                    <label for="bank_account_number">Bank Account Number</label>
+                    <input type="text" id="bank_account_number" name="bank_account_number" class="form-control" value="{{ old('bank_account_number') }}">
+                </div>
+            </div>
+
+            <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
+                <div>
+                    <label for="emergency_contact_name">Emergency Contact Name</label>
+                    <input type="text" id="emergency_contact_name" name="emergency_contact_name" class="form-control" value="{{ old('emergency_contact_name') }}">
+                </div>
+                <div>
+                    <label for="emergency_contact_phone">Emergency Contact Phone</label>
+                    <input type="text" id="emergency_contact_phone" name="emergency_contact_phone" class="form-control" value="{{ old('emergency_contact_phone') }}">
+                </div>
+            </div>
+
+            <div style="margin-top: 20px;">
+                <label for="notes">Notes</label>
+                <textarea id="notes" name="notes" class="form-control" rows="3">{{ old('notes') }}</textarea>
+            </div>
+
+            <div style="margin-top: 30px; display: flex; gap: 10px;">
+                <button type="submit" class="btn btn-success">
+                    <i class="fas fa-save"></i> Create Employee
+                </button>
+                <a href="{{ route('employees.index') }}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left"></i> Back to Employees
+                </a>
+            </div>
+        </form>
     </div>
 
-    <!-- Employees Table -->
-    <div class="card">
-        <div class="table-responsive">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Employee ID</th>
-                        <th>Full Name</th>
-                        <th>Position</th>
-                        <th>Department</th>
-                        <th>Employment Type</th>
-                        <th>Base Salary</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @php
-                        // Temporary data for demonstration
-                        $employees = [];
-                        try {
-                            $employees = \App\Models\Employee::paginate(10);
-                        } catch (Exception $e) {
-                            // If table doesn't exist, show empty state
-                        }
-                    @endphp
-                    
-                    @forelse($employees as $employee)
-                    <tr>
-                        <td><strong>{{ $employee->employee_id }}</strong></td>
-                        <td>
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <div style="width: 40px; height: 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;">
-                                    {{ substr($employee->first_name, 0, 1) }}{{ substr($employee->last_name, 0, 1) }}
-                                </div>
-                                <div>
-                                    <strong>{{ $employee->first_name }} {{ $employee->last_name }}</strong>
-                                    <br>
-                                    <small style="color: #718096;">{{ $employee->email }}</small>
-                                </div>
-                            </div>
-                        </td>
-                        <td>{{ $employee->position }}</td>
-                        <td>
-                            <span style="background: #edf2f7; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;">
-                                {{ $employee->department }}
-                            </span>
-                        </td>
-                        <td>
-                            @php
-                                $typeColors = [
-                                    'full_time' => 'btn-success',
-                                    'part_time' => 'btn-info', 
-                                    'contract' => 'btn-warning',
-                                    'temporary' => 'btn-secondary'
-                                ];
-                            @endphp
-                            <span class="btn btn-sm {{ $typeColors[$employee->employment_type] ?? 'btn-secondary' }}">
-                                {{ ucfirst(str_replace('_', ' ', $employee->employment_type)) }}
-                            </span>
-                        </td>
-                        <td>
-                            <strong>${{ number_format($employee->base_salary, 2) }}</strong>
-                            <br>
-                            <small style="color: #718096;">{{ ucfirst($employee->pay_frequency) }}</small>
-                        </td>
-                        <td>
-                            @php
-                                $statusColors = [
-                                    'active' => 'btn-success',
-                                    'inactive' => 'btn-secondary',
-                                    'suspended' => 'btn-warning',
-                                    'terminated' => 'btn-danger'
-                                ];
-                            @endphp
-                            <span class="btn btn-sm {{ $statusColors[$employee->status] ?? 'btn-secondary' }}">
-                                {{ ucfirst($employee->status) }}
-                            </span>
-                        </td>
-                        <td>
-                            <div style="display: flex; gap: 8px;">
-                                <a href="{{ route('employees.show', $employee) }}" class="btn btn-info btn-sm">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                <a href="{{ route('employees.edit', $employee) }}" class="btn btn-warning btn-sm">
-                                    <i class="fas fa-edit"></i>
-                                </a>
-                                <form action="{{ route('employees.destroy', $employee) }}" method="POST" style="display: inline;">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Are you sure you want to terminate this employee?')">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                </form>
-                            </div>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="8" style="text-align: center; padding: 40px; color: #718096;">
-                            <i class="fas fa-users fa-3x" style="margin-bottom: 20px; opacity: 0.5;"></i>
-                            <br>
-                            <p>No employees found. The database might not be set up yet.</p>
-                            <p><small>Make sure to run your migrations and seed the database.</small></p>
-                            <a href="{{ route('employees.create') }}" class="btn btn-success" style="margin-top: 15px;">
-                                <i class="fas fa-user-plus"></i> Add Your First Employee
-                            </a>
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Pagination -->
-        @if(isset($employees) && $employees->hasPages())
-        <div style="padding: 20px; border-top: 1px solid #e2e8f0; display: flex; justify-content: center;">
-            {{ $employees->links() }}
-        </div>
-        @endif
-    </div>
-</div>
-
-<style>
-    .table-responsive {
-        overflow-x: auto;
+    <style>
+    .grid {
+        display: grid;
     }
-    table {
+    .form-control {
         width: 100%;
-        border-collapse: collapse;
-    }
-    table th {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        font-weight: 600;
-        padding: 15px;
-        text-align: left;
-    }
-    table td {
-        padding: 15px;
-        border-bottom: 1px solid #e2e8f0;
-        vertical-align: middle;
-    }
-    table tr:hover {
-        background-color: #f7fafc;
-    }
-    .btn {
-        padding: 8px 16px;
+        padding: 8px 12px;
+        border: 1px solid #d2d6dc;
         border-radius: 6px;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        font-weight: 600;
-        border: none;
-        cursor: pointer;
         font-size: 14px;
-        transition: all 0.3s;
     }
-    .btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    .form-control:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
     }
-    .btn-sm {
-        padding: 6px 12px;
-        font-size: 12px;
+    label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: 500;
+        color: #374151;
     }
-    .btn-success { background: #48bb78; color: white; }
-    .btn-info { background: #4299e1; color: white; }
-    .btn-warning { background: #ed8936; color: white; }
-    .btn-danger { background: #f56565; color: white; }
-    .btn-secondary { background: #a0aec0; color: white; }
-</style>
+    .alert {
+        padding: 12px 16px;
+        border-radius: 6px;
+        margin-bottom: 20px;
+    }
+    .alert-danger {
+        background-color: #fed7d7;
+        border: 1px solid #feb2b2;
+        color: #c53030;
+    }
+    </style>
 @endsection

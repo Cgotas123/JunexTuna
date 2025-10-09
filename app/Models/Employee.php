@@ -1,6 +1,4 @@
 <?php
-// app/Models/Employee.php
-
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,9 +10,10 @@ class Employee extends Model
 
     protected $fillable = [
         'user_id',
-        'first_name',
-        'last_name',
-        'email',
+        'employee_id',
+        'first_name', 
+        'last_name', 
+        'email', 
         'phone',
         'address',
         'city',
@@ -38,44 +37,59 @@ class Employee extends Model
     ];
 
     protected $casts = [
-        'date_of_birth' => 'date',
-        'hire_date' => 'date',
         'base_salary' => 'decimal:2',
+        'hire_date' => 'date',
+        'date_of_birth' => 'date',
     ];
-
-    // Relationship with User
-    public function user()
-    {
-        return $this->belongsTo(User::class);
-    }
-
-    // Relationship with Payroll
-    public function payrolls()
-    {
-        return $this->hasMany(Payroll::class);
-    }
-
-    // Relationship with Attendance
-    public function attendances()
-    {
-        return $this->hasMany(Attendance::class);
-    }
-
-    // Relationship with Leaves
-    public function leaves()
-    {
-        return $this->hasMany(Leave::class);
-    }
-
-    // Full Name Accessor
-    public function getFullNameAttribute()
-    {
-        return $this->first_name . ' ' . $this->last_name;
-    }
 
     // Scope for active employees
     public function scopeActive($query)
     {
         return $query->where('status', 'active');
+    }
+
+    // Relationships
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function payrolls()
+    {
+        return $this->hasMany(Payroll::class);
+    }
+
+    public function attendances()
+    {
+        return $this->hasMany(Attendance::class);
+    }
+
+    public function payrollItems()
+    {
+        return $this->hasMany(PayrollItem::class);
+    }
+
+    public function leaves()
+    {
+        return $this->hasMany(Leave::class);
+    }
+
+    // Accessors
+    public function getFullNameAttribute()
+    {
+        return $this->first_name . ' ' . $this->last_name;
+    }
+
+    public function getFormattedBaseSalaryAttribute()
+    {
+        return '₱' . number_format($this->base_salary, 2);
+    }
+
+    // Generate employee ID
+    public static function generateEmployeeId()
+    {
+        $latest = self::latest()->first();
+        $number = $latest ? intval(substr($latest->employee_id, 3)) + 1 : 1;
+        return 'EMP' . str_pad($number, 4, '0', STR_PAD_LEFT);
     }
 }
