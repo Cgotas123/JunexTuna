@@ -12,13 +12,14 @@ class Leave extends Model
     protected $fillable = [
         'employee_id', 'type', 'start_date', 'end_date',
         'days', 'reason', 'status', 'manager_notes',
-        'approved_by', 'approved_at'
+        'approved_by', 'approved_at', 'processed_at', 'processed_by'
     ];
 
     protected $casts = [
         'start_date' => 'date',
         'end_date' => 'date',
         'approved_at' => 'datetime',
+        'processed_at' => 'datetime',
     ];
 
     public function employee()

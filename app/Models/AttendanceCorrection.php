@@ -17,6 +17,7 @@ class AttendanceCorrection extends Model
         'requested_clock_in',
         'requested_clock_out',
         'correction_date',
+        'correct_date',
         'correction_type',
         'reason',
         'status',
@@ -26,6 +27,7 @@ class AttendanceCorrection extends Model
 
     protected $casts = [
         'correction_date' => 'date',
+        'correct_date' => 'date',
         'processed_at' => 'datetime',
         'current_clock_in' => 'datetime',
         'current_clock_out' => 'datetime',

@@ -21,7 +21,10 @@ class PayrollItem extends Model
         'net_salary', 
         'days_worked', 
         'overtime_hours', 
-        'adjustment_notes'
+        'adjustment_notes',
+        'sss_contribution',
+        'philhealth_contribution',
+        'pagibig_contribution'
     ];
 
     protected $casts = [
@@ -34,6 +37,9 @@ class PayrollItem extends Model
         'tax_amount' => 'decimal:2',
         'net_salary' => 'decimal:2',
         'overtime_hours' => 'decimal:2',
+        'sss_contribution' => 'decimal:2',
+        'philhealth_contribution' => 'decimal:2',
+        'pagibig_contribution' => 'decimal:2',
     ];
 
     public function payroll()

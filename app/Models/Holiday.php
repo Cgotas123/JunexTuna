@@ -14,12 +14,16 @@ class Holiday extends Model
         'date',
         'type',
         'description',
-        'is_recurring'
+        'is_recurring',
+        'pay_multiplier',
+        'overtime_multiplier'
     ];
 
     protected $casts = [
         'date' => 'date',
         'is_recurring' => 'boolean',
+        'pay_multiplier' => 'decimal:2',
+        'overtime_multiplier' => 'decimal:2'
     ];
 
     // Get type badge color
@@ -50,5 +54,35 @@ class Holiday extends Model
     public function scopeUpcoming($query)
     {
         return $query->where('date', '>=', now()->startOfDay());
+    }
+
+    // Get holiday types with default multipliers
+    public static function getHolidayTypes()
+    {
+        return [
+            'regular' => ['name' => 'Regular Holiday', 'pay_multiplier' => 2.0, 'overtime_multiplier' => 2.6],
+            'special' => ['name' => 'Special Non-Working Holiday', 'pay_multiplier' => 1.3, 'overtime_multiplier' => 1.69],
+            'national' => ['name' => 'National Holiday', 'pay_multiplier' => 2.0, 'overtime_multiplier' => 2.6],
+        ];
+    }
+
+    public function getPayMultiplierAttribute($value)
+    {
+        if ($value !== null) {
+            return $value;
+        }
+
+        $types = self::getHolidayTypes();
+        return $types[$this->type]['pay_multiplier'] ?? 1.0;
+    }
+
+    public function getOvertimeMultiplierAttribute($value)
+    {
+        if ($value !== null) {
+            return $value;
+        }
+
+        $types = self::getHolidayTypes();
+        return $types[$this->type]['overtime_multiplier'] ?? 1.25;
     }
 }

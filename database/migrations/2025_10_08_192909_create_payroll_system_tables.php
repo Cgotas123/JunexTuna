@@ -17,7 +17,7 @@ return new class extends Migration
                 $table->decimal('basic_salary', 10, 2);
                 $table->decimal('overtime_pay', 10, 2)->default(0);
                 $table->decimal('holiday_pay', 10, 2)->default(0);
-                $table->decimal('bonuses', 10, 2)->default(0);
+                $tabale->decimal('bonuses', 10, 2)->default(0);
                 $table->decimal('allowances', 10, 2)->default(0);
                 $table->decimal('deductions', 10, 2)->default(0);
                 $table->decimal('tax_amount', 10, 2)->default(0);
